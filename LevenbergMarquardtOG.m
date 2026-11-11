@@ -40,7 +40,6 @@ while its < maxIt
 
     %change in parameter step for regular lambda
     deltaCurrent = deltaStar ./ sqrtDiag; % eq. 30
-
     thetaTEST = thetaN + deltaCurrent;
     OFTEST = OF(thetaTEST(1), thetaTEST(2));
 
