@@ -1,28 +1,35 @@
-function [thetaN, its, OFVal, status] = LevenbergMarquardtOG2(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, its, OFVal, OFHistory, status] = LevenbergMarquardtOG2(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % OF: objective function 
 % RF: residual function
 % JM: Jacobian matrix of functions
 % theta0 : vector of initial parameter guesses
 % lambda0: chosen initial lambda
-% tol: inputted tolerance
 % maxIt: the max amount of iterations desired
+% tau_g: inputted tau (for gradient step)
+% tau_p: inputted tau (for relative step )
+% tau_f: inputted tau (for relative objective step)
 % thetaN: the final parameter guess
 % its: iterations during the function's call
 % OFVal: the final value to the objective function
+% OFHistory: column vector, each row represents OFVal for each iteration.
+    % first value is OFVal with theta0
+% status: states whether we converged successfully, stagnated, reached max
+    % iterations, or failed to find acceptable LM step
 
 its = 0;
 OFVal = OF(theta0(1), theta0(2));
-OFHistory = NaN(length(maxIt))'; %keep track of all OFVals as a column vector
 thetaN = theta0;
 deltaCurrent = Inf;
 lambda = lambda0;
-status = ''; %%%NEW
 nu = 10; %value by which lambda is changed, based on the original paper
+
+%%%NEW
+OFHistory = NaN(maxIt + 1, 1); %%% NEW: History of OFValues
+OFHistory(1) = OFVal; 
+status = ''; %%% NEW
 
 while its < maxIt 
     
-    OFHistory = [OFHistory; OFVal];
-
 
     param1 = thetaN(1);
     param2 = thetaN(2);
@@ -85,34 +92,32 @@ while its < maxIt
             OFVal  = OF_New;
             deltaCurrent = deltaNew;
         else % no lambda reduced the OF
-            status = 'failure to find lambda';
+            status = 'failure to find an acceptable LM step';
             break;
         end
 
     end
 
     its = its + 1;
+    OFHistory (its + 1) = OFVal;
     
     %AFTER choosing new lambda, run convergence tests!
-    grad = jTCurrent * resid;            
+    grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
-    relObj  = abs(OFVal - OFHistory(its-1)) / (1 + abs(OFHistory(its-1)));
+    relObj  = abs(OFVal - OFHistory(its)) / (1 + abs(OFHistory(its)));
 
-    if norm(grad, Inf) <= tau_p
+
+    if norm(grad, Inf) <= tau_g
         status = 'passed gradient test, success';
         break;
     elseif rel <= tau_p && relObj <= tau_f
         status = 'stagnation';
         break;
-    else
-        break;
     end
 
 
-    % if norm(deltaCurrent) < tol
-    %     break;
-    % end
-
 end
 
-status = 'maximum iteration failure';
+if isempty(status)
+    status = 'maximum iterations reached';
+end

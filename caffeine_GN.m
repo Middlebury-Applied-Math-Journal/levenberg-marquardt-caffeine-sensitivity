@@ -1,4 +1,6 @@
 function [thetaN, its, OFVal] = caffeine_GN(theta0, maxIt, tol)
+% FUNCTION WITH EVERYTHING CAFFEINE RELATED HARD CODED INTO it
+
 % OF: objective function
 % RF: residual function
 % JM: Jacobian matrix of functions
