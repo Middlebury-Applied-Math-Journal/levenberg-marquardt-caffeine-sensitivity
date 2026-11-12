@@ -1,4 +1,4 @@
-function [thetaN, its, OFVal, OFHistory, status, stepNorm] = LevenbergMarquardtOG2_meeting(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, its, OFVal, OFHistory, status, stepNorm, condNum] = LevenbergMarquardtOG2_meeting(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % OF: objective function 
 % RF: residual function
 % JM: Jacobian matrix of functions
@@ -15,20 +15,21 @@ function [thetaN, its, OFVal, OFHistory, status, stepNorm] = LevenbergMarquardtO
     % first value is OFVal with theta0
 % status: states whether we converged successfully, stagnated, reached max
     % iterations, or failed to find acceptable LM step
-% stepNorm: 
+% stepNorm: step norm, or norm of step/deltaCurrent
 
 its = 0;
 OFVal = OF(theta0(1), theta0(2));
 thetaN = theta0;
-deltaCurrent = 0;
+deltaCurrent = Inf;
 lambda = lambda0;
 nu = 10; %value by which lambda is changed, based on the original paper
 
 %%%NEW
-OFHistory = NaN(maxIt + 1, 1); %%% NEW: History of OFValues
+OFHistory = NaN(maxIt + 1, 1); %History of OFValues
 OFHistory(1) = OFVal; 
-status = ''; %%% NEW
+status = ''; 
 stepNorm = 0;
+condNum = NaN(maxIt + 1, 1);
 
 while its < maxIt 
     
@@ -125,3 +126,5 @@ end
 if isempty(status)
     status = 'maximum iterations reached';
 end
+
+OFHistory = OFHistory(1:its + 1);
