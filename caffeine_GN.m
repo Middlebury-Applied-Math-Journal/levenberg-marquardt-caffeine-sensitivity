@@ -1,4 +1,4 @@
-function [thetaN, its, OFVal] = caffeine_GN(theta0, maxIt, tol)
+function [thetaN, its, OFVal] = caffeine_GN(seedNum, sigma, theta0, maxIt, tol)
 % FUNCTION WITH EVERYTHING CAFFEINE RELATED HARD CODED INTO it
 
 % OF: objective function
@@ -20,8 +20,11 @@ V_true  = 38.6;
 ke_true = CL_true/V_true; %0.0022
 %hard coding the RF based on caffeine model
 caffModel = @(ka,ke) (F*D*ka)./(V*(ka-ke)) .* (exp(-ke*t) - exp(-ka*t));
+rng(seedNum);
 yTRUE = caffModel(ka_true,ke_true);
-RF = @(ka,ke) caffModel(ka,ke) - yTRUE; %residual function
+epsilon = sigma.*randn(size(yTRUE));
+yDATA = yTRUE .* (1 + epsilon);
+RF = @(ka,ke) caffModel(ka,ke) - yDATA; %residual function
 OF = @(ka,ke) 0.5*sum(RF(ka,ke).^2); %objective function
 
 %initializing
