@@ -121,3 +121,5 @@ end
 if isempty(status)
     status = 'maximum iterations reached';
 end
+
+OFHistory = OFHistory(1:its + 1);

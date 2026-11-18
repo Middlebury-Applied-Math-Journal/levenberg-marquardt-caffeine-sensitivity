@@ -1,7 +1,4 @@
-function [thetaN, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDampedHistory, lambdaHistory] = LevenbergMarquardtOG_plotting(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
-% OF: objective function 
-% RF: residual function
-% JM: Jacobian matrix of functions
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory] = CAFF_LevenbergMarquardtOG_plotting(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % theta0 : vector of initial parameter guesses
 % lambda0: chosen initial lambda
 % maxIt: the max amount of iterations desired
@@ -9,6 +6,7 @@ function [thetaN, its, OFVal, OFHistory, status, stepNormHistory, condHistory, c
 % tau_p: inputted tau (for relative step )
 % tau_f: inputted tau (for relative objective step)
 % thetaN: the final parameter guess
+% thetaHistory: history of theta values
 % its: iterations during the function's call
 % OFVal: the final value to the objective function
 % OFHistory: column vector, each row represents OFVal for each iteration.
@@ -17,9 +15,28 @@ function [thetaN, its, OFVal, OFHistory, status, stepNormHistory, condHistory, c
     % iterations, or failed to find acceptable LM step
 % stepNormHistory: history of step norm, or norm of step/deltaCurrent 
 % condHistory: history of condition of J^(T)J
-% condDampedHistory: history of condition of (J^(T)J + lambda I)
+% condDamped_ScaledHistory: history of condition of (J^(T)J + lambda I)
 % lambdaHistory: history of lambda values
 
+
+%hard coding values based on Csajka
+D = 200;  % dose in mg
+V = 38.6; % vol of distribution in L, V = V/F from Csajka
+F = 1; %setting F = 1 bc Csajka couldn't estimate this since they had no intravenous data
+C = (F*D)/V;
+t = [0; 30; 60; 90; 120; 240; 360; 480; 660; 720; 840; 1080];%t is time after drug intake (min)
+ka_true = 0.064;
+CL_true = 0.083; % CL = CL/F from Csajka
+V_true  = 38.6;
+ke_true = CL_true/V_true; %0.0022
+%hard coding the RF based on caffeine model
+caffModel = @(ka,ke) (F*D*ka)./(V*(ka-ke)) .* (exp(-ke*t) - exp(-ka*t));
+rng(seedNum);
+yTRUE = caffModel(ka_true,ke_true);
+epsilon = sigma.*randn(size(yTRUE));
+yDATA = yTRUE .* (1 + epsilon);
+RF = @(ka,ke) caffModel(ka,ke) - yDATA; %residual function
+OF = @(ka,ke) 0.5*sum(RF(ka,ke).^2); %objective function
 
 its = 0;
 OFVal = OF(theta0(1), theta0(2));
@@ -33,24 +50,26 @@ OFHistory = NaN(maxIt + 1, 1); %History of OFValues
 OFHistory(1) = OFVal; 
 status = ''; 
 stepNormHistory = NaN(maxIt + 1, 1);
-stepNormHistory(1) = 0;
 condHistory = NaN(maxIt + 1, 1);
-condDampedHistory = NaN(maxIt + 1, 1);
+condDamped_ScaledHistory = NaN(maxIt + 1, 1);
 lambdaHistory = NaN(maxIt + 1, 1);
-lambdaHistory(1) = lambda;
+thetaHistory = NaN(length(theta0), maxIt + 1); %ROW VECTOR OF TWO PARAMETERS
+thetaHistory(:,1) = theta0;
 
 while its < maxIt 
 
-    if any(thetaN < 0)
-        status = 'Physically infeasible iterate';
+    if any(thetaN <= 0)
+        status = 'physically infeasible iterate';
         break
     end
     
-
     param1 = thetaN(1);
     param2 = thetaN(2);
    
     resid = RF(param1 , param2); %current residual vector
+
+    JM = @(ka, ke) C*[(-ke./(ka - ke).^2).*(exp(-ke.*t)-exp(-ka.*t)) +  (ka./(ka-ke)).* (t.*exp(-ka.*t)), ...
+    (ka./(ka-ke).^2).*(exp(-ke.*t) - exp(-ka.*t)) - (ka./(ka-ke)).*(t.*exp(-ke.*t))];
 
     jCurrent = JM(param1, param2); %current jacobian
 
@@ -58,14 +77,13 @@ while its < maxIt
 
     jTjCurrent = jTCurrent * jCurrent;
 
-    condHistory(its + 1) = cond(jTjCurrent); %condition of JtJ at each iteration
+    condHistory(its+1) = cond(jTjCurrent); %condition of JtJ at each iteration
 
     NEGjTrCurrent = -jTCurrent * resid;
 
     %RESCALING BASED ON PAPER
     sqrtDiag = sqrt(diag(jTjCurrent));        
     Astar = jTjCurrent ./ (sqrtDiag * sqrtDiag.');   
-    condDampedHistory(its+1) = cond(Astar);
     gstar = NEGjTrCurrent ./ sqrtDiag;                 
     deltaStar = (Astar + lambda*eye(length(thetaN))) \ gstar;  % eq. 31
 
@@ -119,8 +137,12 @@ while its < maxIt
 
     its = its + 1;
     OFHistory (its + 1) = OFVal;
-    stepNormHistory(its+1) = norm(deltaCurrent);
-    lambdaHistory(its+1) = lambda;
+    thetaHistory (:,its+1) = thetaN;
+    stepNormHistory(its) = norm(deltaCurrent); 
+    lambdaHistory(its) = lambda;
+    condDamped_ScaledHistory(its) = cond(Astar + lambda*eye(length(thetaN)));
+
+
     
     %AFTER choosing new lambda, run convergence tests!
     grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
@@ -146,6 +168,8 @@ end
 
 OFHistory = OFHistory(1:its + 1);
 condHistory = condHistory(1:its);
-condDampedHistory = condDampedHistory
+condDamped_ScaledHistory = condDamped_ScaledHistory(1:its);
 stepNormHistory = stepNormHistory(1:its);
 lambdaHistory = lambdaHistory(1:its);
+thetaHistory = thetaHistory(:, 1:its + 1);   
+
