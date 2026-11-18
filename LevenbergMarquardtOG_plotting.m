@@ -1,4 +1,4 @@
-function [thetaN, its, OFVal, OFHistory, status, stepNorm, condHistory] = LevenbergMarquardtOG2_meeting(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDampedHistory, lambdaHistory] = LevenbergMarquardtOG_plotting(OF, RF, JM, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % OF: objective function 
 % RF: residual function
 % JM: Jacobian matrix of functions
@@ -15,7 +15,11 @@ function [thetaN, its, OFVal, OFHistory, status, stepNorm, condHistory] = Levenb
     % first value is OFVal with theta0
 % status: states whether we converged successfully, stagnated, reached max
     % iterations, or failed to find acceptable LM step
-% stepNorm: step norm, or norm of step/deltaCurrent
+% stepNormHistory: history of step norm, or norm of step/deltaCurrent 
+% condHistory: history of condition of J^(T)J
+% condDampedHistory: history of condition of (J^(T)J + lambda I)
+% lambdaHistory: history of lambda values
+
 
 its = 0;
 OFVal = OF(theta0(1), theta0(2));
@@ -28,10 +32,19 @@ nu = 10; %value by which lambda is changed, based on the original paper
 OFHistory = NaN(maxIt + 1, 1); %History of OFValues
 OFHistory(1) = OFVal; 
 status = ''; 
-stepNorm = 0;
+stepNormHistory = NaN(maxIt + 1, 1);
+stepNormHistory(1) = 0;
 condHistory = NaN(maxIt + 1, 1);
+condDampedHistory = NaN(maxIt + 1, 1);
+lambdaHistory = NaN(maxIt + 1, 1);
+lambdaHistory(1) = lambda;
 
 while its < maxIt 
+
+    if any(thetaN < 0)
+        status = 'Physically infeasible iterate';
+        break
+    end
     
 
     param1 = thetaN(1);
@@ -45,13 +58,14 @@ while its < maxIt
 
     jTjCurrent = jTCurrent * jCurrent;
 
-    condHistory(its + 1) = cond(jTjCurrent); %%NEW
+    condHistory(its + 1) = cond(jTjCurrent); %condition of JtJ at each iteration
 
     NEGjTrCurrent = -jTCurrent * resid;
 
     %RESCALING BASED ON PAPER
     sqrtDiag = sqrt(diag(jTjCurrent));        
-    Astar = jTjCurrent ./ (sqrtDiag * sqrtDiag.');       
+    Astar = jTjCurrent ./ (sqrtDiag * sqrtDiag.');   
+    condDampedHistory(its+1) = cond(Astar);
     gstar = NEGjTrCurrent ./ sqrtDiag;                 
     deltaStar = (Astar + lambda*eye(length(thetaN))) \ gstar;  % eq. 31
 
@@ -105,7 +119,8 @@ while its < maxIt
 
     its = its + 1;
     OFHistory (its + 1) = OFVal;
-    stepNorm = norm(deltaCurrent);
+    stepNormHistory(its+1) = norm(deltaCurrent);
+    lambdaHistory(its+1) = lambda;
     
     %AFTER choosing new lambda, run convergence tests!
     grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
@@ -131,3 +146,6 @@ end
 
 OFHistory = OFHistory(1:its + 1);
 condHistory = condHistory(1:its);
+condDampedHistory = condDampedHistory(1:its);
+stepNormHistory = stepNormHistory(1:its);
+lambdaHistory = lambdaHistory(1:its);
