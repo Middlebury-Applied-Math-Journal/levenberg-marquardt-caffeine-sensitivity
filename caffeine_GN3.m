@@ -1,4 +1,4 @@
-function [thetaN, its, OFVal, OFHistory, status, stepNorm] = caffeine_GN3(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNormHistory, condHistory] = caffeine_GN3(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
 % FUNCTION WITH EVERYTHING CAFFEINE RELATED HARD CODED INTO it
 
 % theta0 : theta vector of initial guesses
@@ -34,6 +34,12 @@ OFHistory = NaN(maxIt + 1, 1); %%% NEW: History of OFValues
 OFHistory(1) = OFVal; 
 status = ''; %%% NEW
 stepNorm = 0;
+stepNormHistory = NaN(maxIt + 1, 1);
+thetaHistory = NaN(length(theta0), maxIt + 1); %ROW VECTOR OF TWO PARAMETERS
+thetaHistory(:,1) = theta0;
+condHistory = NaN(maxIt + 1, 1);
+
+
 
 while its < maxIt
 
@@ -41,7 +47,14 @@ while its < maxIt
        status = 'physically infeasible iterate';
        break
     end
-    
+
+    %GN doesnt check whether new guess is good
+    %this checks if any thetaN is inf BC we find the cond later
+    if any(~isfinite(thetaN)) %~ means NOT, ~isfinite(thetaN) returns true when there is infs and any() requires T
+        status = 'diverged';
+        break
+    end
+
     param1 = thetaN(1);
     param2 = thetaN(2);
    
@@ -56,6 +69,8 @@ while its < maxIt
 
     jTjCurrent = jTCurrent * jCurrent;
 
+    condHistory(its+1) = cond(jTjCurrent); %condition of JtJ at each iteration
+
     NEGjTrCurrent = -jTCurrent * resid;
 
     deltaCurrent = jTjCurrent \ NEGjTrCurrent;
@@ -68,6 +83,10 @@ while its < maxIt
 
     OFHistory (its + 1) = OFVal;
     stepNorm = norm(deltaCurrent);
+    thetaHistory (:,its+1) = thetaN;
+    stepNormHistory(its) = norm(deltaCurrent); 
+
+
     
     %run convergence tests!
     grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
@@ -90,3 +109,8 @@ if isempty(status)
 end
 
 OFHistory = OFHistory(1:its + 1);
+thetaHistory = thetaHistory(:, 1:its + 1);   
+stepNormHistory = stepNormHistory(1:its);
+condHistory = condHistory(1:its);
+
+

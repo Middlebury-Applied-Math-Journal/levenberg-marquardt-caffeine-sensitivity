@@ -1,5 +1,5 @@
-function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory] = CAFF_LevenbergMarquardtOG_plotting(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
-% theta0 : vector of initial parameter guesses
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory] = CAFF_LevenbergMarquardtOG2_plotting(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+% theta0 : vector of initial parameter guesses, [k_a ; k_e]
 % lambda0: chosen initial lambda
 % maxIt: the max amount of iterations desired
 % tau_g: inputted tau (for gradient step)
@@ -142,8 +142,6 @@ while its < maxIt
     lambdaHistory(its) = lambda;
     condDamped_ScaledHistory(its) = cond(Astar + lambda*eye(length(thetaN)));
 
-
-    
     %AFTER choosing new lambda, run convergence tests!
     grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
@@ -163,7 +161,7 @@ end
 
 
 if isempty(status)
-    status = 'maximum iterations reached';
+    status = 'maximum iterations reached, or failure to converge';
 end
 
 OFHistory = OFHistory(1:its + 1);
