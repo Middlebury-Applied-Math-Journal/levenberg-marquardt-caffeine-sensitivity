@@ -1,4 +1,4 @@
-function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory] = caffeine_LM(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory, gradNormHistory] = caffeine_LM(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % seedNum =  inputted random number seed
 % sigma = inputted added noise level
 % theta0 : vector of initial parameter guesses, [k_a ; k_e]
@@ -19,6 +19,7 @@ function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, 
 % condHistory: history of condition of A
 % condDamped_ScaledHistory: history of condition of (A^* + lambda I)
 % lambdaHistory: history of lambda values
+% gradNormHistory: history of infinite grad norm history
 
 
 %hard coding values based on Csajka
@@ -58,6 +59,7 @@ condDamped_ScaledHistory = NaN(maxIt + 1, 1);
 lambdaHistory = NaN(maxIt + 1, 1);
 thetaHistory = NaN(length(theta0), maxIt + 1); %ROW VECTOR OF TWO PARAMETERS
 thetaHistory(:,1) = theta0;
+gradNormHistory = NaN(maxIt + 1, 1);
 
 while its < maxIt 
 
@@ -83,6 +85,8 @@ while its < maxIt
     condHistory(its+1) = cond(jTjCurrent); %condition of JtJ at each iteration
 
     NEGjTrCurrent = -jTCurrent * resid;
+
+    
 
     %RESCALING BASED ON ORIGINAL MARQUARDT PAPER
     sqrtDiag = sqrt(diag(jTjCurrent));        
@@ -150,6 +154,10 @@ while its < maxIt
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
     relObj  = abs(OFVal - OFHistory(its)) / (1 + abs(OFHistory(its)));
 
+    %update gradNormHistory
+    gradNormHistory(its) = norm(grad, Inf);
+
+
     if norm(grad, Inf) <= tau_g
         status = 'passed gradient test, success';
         break;
@@ -171,5 +179,6 @@ condHistory = condHistory(1:its);
 condDamped_ScaledHistory = condDamped_ScaledHistory(1:its);
 stepNormHistory = stepNormHistory(1:its);
 lambdaHistory = lambdaHistory(1:its);
-thetaHistory = thetaHistory(:, 1:its + 1);   
+thetaHistory = thetaHistory(:, 1:its + 1);
+gradNormHistory = gradNormHistory(1:its);
 

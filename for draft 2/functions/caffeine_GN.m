@@ -1,4 +1,4 @@
-function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNormHistory, condHistory] = caffeine_GN(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNormHistory, condHistory, gradNormHistory] = caffeine_GN(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
 % seedNum =  inputted random number seed
 % sigma = inputted added noise level
 % theta0 : vector of initial parameter guesses, [k_a ; k_e]
@@ -17,6 +17,8 @@ function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNor
 % stepNorm: final step norm
 % stepNormHistory: history of step norm, or norm of step/deltaCurrent 
 % condHistory: history of condition of A
+% gradNormHistory: history of infinite grad norm history
+
 
 %hard coding values based on Csajka
 D = 200;  % dose in mg
@@ -52,6 +54,7 @@ stepNormHistory = NaN(maxIt + 1, 1);
 thetaHistory = NaN(length(theta0), maxIt + 1); %ROW VECTOR OF TWO PARAMETERS
 thetaHistory(:,1) = theta0;
 condHistory = NaN(maxIt + 1, 1);
+gradNormHistory = NaN(maxIt + 1, 1);
 
 
 
@@ -105,6 +108,9 @@ while its < maxIt
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
     relObj  = abs(OFVal - OFHistory(its)) / (1 + abs(OFHistory(its)));
 
+    %update gradNormHistory
+    gradNormHistory(its) = norm(grad, Inf);
+
     if norm(grad, Inf) <= tau_g
         status = 'passed gradient test, success';
         break;
@@ -125,5 +131,7 @@ OFHistory = OFHistory(1:its + 1);
 thetaHistory = thetaHistory(:, 1:its + 1);   
 stepNormHistory = stepNormHistory(1:its);
 condHistory = condHistory(1:its);
+gradNormHistory = gradNormHistory(1:its);
+
 
 
