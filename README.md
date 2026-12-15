@@ -6,4 +6,8 @@ Caffeine absorption and elimination rates appear in one-compartment pharmacokine
 - `README.md` — this file
 - `pdf/` — location for the final PDF paper
 - `bio/` — location for your bio information and image
-
+- `MATLAB/` – folder holding MATLAB files
+    - `experiments/` – folder of code recreating all results in the paper
+    - `figures/` – folder containing exported figures
+    - `functions/` – folder of function files (the caffeine model, Gauss–Newton, and Levenberg–Marquardt)
+    - `old experiments and functions/` – folder containing older experiments and functions from previous checkpoints
