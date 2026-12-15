@@ -32,7 +32,7 @@ V_true  = 38.6;
 ke_true = CL_true/V_true; %0.0022
 
 %hard coding the RF based on caffeine model
-caffModel = @(ka,ke) (F*D*ka)./(V*(ka-ke)) .* (exp(-ke*t) - exp(-ka*t));
+caffModel = @(ka,ke) caff_model_singularity(ka, ke, t, C);
 rng(seedNum);
 yTRUE = caffModel(ka_true,ke_true);
 epsilon = sigma.*randn(size(yTRUE));
@@ -77,10 +77,13 @@ while its < maxIt
    
     resid = RF(param1 , param2);
 
-    JM = @(ka, ke) C*[(-ke./(ka - ke).^2).*(exp(-ke.*t)-exp(-ka.*t)) +  (ka./(ka-ke)).* (t.*exp(-ka.*t)), ...
-    (ka./(ka-ke).^2).*(exp(-ke.*t) - exp(-ka.*t)) - (ka./(ka-ke)).*(t.*exp(-ke.*t))];
+    [~, jCurrent] = caffModel(param1, param2); %calling new model function and getting the Jacobian
 
-    jCurrent = JM(param1, param2);
+    % old Jacobian hard coded
+    % JM = @(ka, ke) C*[(-ke./(ka - ke).^2).*(exp(-ke.*t)-exp(-ka.*t)) +  (ka./(ka-ke)).* (t.*exp(-ka.*t)), ...
+    % (ka./(ka-ke).^2).*(exp(-ke.*t) - exp(-ka.*t)) - (ka./(ka-ke)).*(t.*exp(-ke.*t))];
+
+    % jCurrent = JM_pred(param1, param2);
 
     jTCurrent = jCurrent.';
 
@@ -103,8 +106,11 @@ while its < maxIt
     thetaHistory (:,its+1) = thetaN;
     stepNormHistory(its) = norm(deltaCurrent); 
     
-    %run convergence tests!
-    grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
+    %run convergence tests!    
+        %but first rerun Jacobian at new point for grad test
+    [~, Jnew] = caffModel(thetaN(1), thetaN(2)); 
+    grad = Jnew.' * RF(thetaN(1), thetaN(2));
+    % grad = JM_pred(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
     relObj  = abs(OFVal - OFHistory(its)) / (1 + abs(OFHistory(its)));
 

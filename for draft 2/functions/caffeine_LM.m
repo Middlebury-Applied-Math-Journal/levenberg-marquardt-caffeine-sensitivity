@@ -1,4 +1,4 @@
-function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condDamped_ScaledHistory, lambdaHistory, gradNormHistory] = caffeine_LM(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNormHistory, condHistory, condScaledHistory, condScaledDampedHistory, lambdaHistory, gradNormHistory] = caffeine_LM(seedNum, sigma, theta0, lambda0, maxIt, tau_g, tau_p, tau_f)
 % seedNum =  inputted random number seed
 % sigma = inputted added noise level
 % theta0 : vector of initial parameter guesses, [k_a ; k_e]
@@ -34,7 +34,7 @@ V_true  = 38.6;
 ke_true = CL_true/V_true; %0.0022
 
 %hard coding the RF based on caffeine model
-caffModel = @(ka,ke) (F*D*ka)./(V*(ka-ke)) .* (exp(-ke*t) - exp(-ka*t));
+caffModel = @(ka,ke) caff_model_singularity(ka, ke, t, C); %calling new model function
 rng(seedNum);
 yTRUE = caffModel(ka_true,ke_true);
 epsilon = sigma.*randn(size(yTRUE));
@@ -55,7 +55,8 @@ OFHistory(1) = OFVal;
 status = ''; 
 stepNormHistory = NaN(maxIt + 1, 1);
 condHistory = NaN(maxIt + 1, 1);
-condDamped_ScaledHistory = NaN(maxIt + 1, 1);
+condScaledHistory = NaN(maxIt + 1, 1); 
+condScaledDampedHistory = NaN(maxIt + 1, 1);
 lambdaHistory = NaN(maxIt + 1, 1);
 thetaHistory = NaN(length(theta0), maxIt + 1); %ROW VECTOR OF TWO PARAMETERS
 thetaHistory(:,1) = theta0;
@@ -73,10 +74,13 @@ while its < maxIt
    
     resid = RF(param1 , param2); %current residual vector
 
-    JM = @(ka, ke) C*[(-ke./(ka - ke).^2).*(exp(-ke.*t)-exp(-ka.*t)) +  (ka./(ka-ke)).* (t.*exp(-ka.*t)), ...
-    (ka./(ka-ke).^2).*(exp(-ke.*t) - exp(-ka.*t)) - (ka./(ka-ke)).*(t.*exp(-ke.*t))];
+    [~, jCurrent] = caffModel(param1, param2); %calling new model function and getting the Jacobian
 
-    jCurrent = JM(param1, param2); %current jacobian
+    % old Jacobian hard coded
+    % JM = @(ka, ke) C*[(-ke./(ka - ke).^2).*(exp(-ke.*t)-exp(-ka.*t)) +  (ka./(ka-ke)).* (t.*exp(-ka.*t)), ...
+    % (ka./(ka-ke).^2).*(exp(-ke.*t) - exp(-ka.*t)) - (ka./(ka-ke)).*(t.*exp(-ke.*t))];
+
+    % jCurrent = JM_pred(param1, param2); %current jacobian
 
     jTCurrent = jCurrent.';
 
@@ -86,7 +90,6 @@ while its < maxIt
 
     NEGjTrCurrent = -jTCurrent * resid;
 
-    
 
     %RESCALING BASED ON ORIGINAL MARQUARDT PAPER
     sqrtDiag = sqrt(diag(jTjCurrent));        
@@ -147,10 +150,14 @@ while its < maxIt
     thetaHistory (:,its+1) = thetaN;
     stepNormHistory(its) = norm(deltaCurrent); 
     lambdaHistory(its) = lambda;
-    condDamped_ScaledHistory(its) = cond(Astar + lambda*eye(length(thetaN)));
+    condScaledHistory(its) = cond(Astar);
+    condScaledDampedHistory(its) = cond(Astar + lambda*eye(length(thetaN)));
 
     %AFTER choosing new lambda, run convergence tests!
-    grad = JM(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
+        %but first rerun Jacobian at new point for grad test
+    [~, Jnew] = caffModel(thetaN(1), thetaN(2)); 
+    grad = Jnew.' * RF(thetaN(1), thetaN(2));
+    % grad = JM_pred(thetaN(1), thetaN(2)).' * RF(thetaN(1), thetaN(2));
     rel = norm(deltaCurrent) / (1+ norm(thetaN));
     relObj  = abs(OFVal - OFHistory(its)) / (1 + abs(OFHistory(its)));
 
@@ -176,7 +183,8 @@ end
 %cut off ends (they're initialized as bigger)
 OFHistory = OFHistory(1:its + 1);
 condHistory = condHistory(1:its);
-condDamped_ScaledHistory = condDamped_ScaledHistory(1:its);
+condScaledHistory = condScaledHistory(1:its); 
+condScaledDampedHistory = condScaledDampedHistory(1:its);
 stepNormHistory = stepNormHistory(1:its);
 lambdaHistory = lambdaHistory(1:its);
 thetaHistory = thetaHistory(:, 1:its + 1);
