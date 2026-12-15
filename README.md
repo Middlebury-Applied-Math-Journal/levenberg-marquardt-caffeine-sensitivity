@@ -13,11 +13,11 @@ Caffeine absorption and elimination rates appear in one-compartment pharmacokine
     - `old experiments and functions/` – folder containing older experiments and functions from previous checkpoints
 
 
-## Attribution and AI Disclosure statement
-# AI tool usage
+# Attribution and AI Disclosure statement
+## AI tool usage
 - Code: Used Claude to understand MATLAB errors and to understand possible ways to approach coding.
 - Figures: Used Claude to enhance figures and to improve formatting.
 - Article: Used Claude to generate project ideas and to identify grammatical issues in prose. 
 
-# Existing Repositories and Code Resources
+## Existing Repositories and Code Resources
 All functions were written from scratch using standard MATLAB documentation libraries.
