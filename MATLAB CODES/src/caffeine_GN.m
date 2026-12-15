@@ -1,4 +1,4 @@
-function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNormHistory, condHistory, gradNormHistory] = caffeine_GN_copy(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
+function [thetaN, thetaHistory, its, OFVal, OFHistory, status, stepNorm, stepNormHistory, condHistory, gradNormHistory] = caffeine_GN(seedNum, sigma, theta0, maxIt, tau_g, tau_p, tau_f)
 %INPUTS: 
 % seedNum =  inputted random number seed
 % sigma = inputted added noise level
